@@ -70,8 +70,18 @@ available_years = sorted(games['Date'].dt.year.unique().tolist())
 def datafilter(df):
     #Season
     df = df[df['Date'].dt.year == st.session_state.selected_year]
-    #Home Team
-    df = df[df['Home Team'].str.contains('|'.join(team))]
+    #Team filter (respect Home/Away selection)
+    if team:
+        selected_locations = st.session_state.pivot_location
+        if selected_locations:
+            mask = False
+            if "Home" in selected_locations:
+                mask = mask | df['Home Team'].isin(team)
+            if "Away" in selected_locations:
+                mask = mask | df['Away Team'].isin(team)
+            df = df[mask]
+        else:
+            df = df[df['Home Team'].isin(team) | df['Away Team'].isin(team)]
     #Dates
     start_date = pd.to_datetime(d1)
     end_date = pd.to_datetime(d2)
@@ -166,6 +176,7 @@ with st.sidebar:
         ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     )
 
+    st.markdown("**Home/Away Filter**")
     show_home = st.checkbox("Home", value=("Home" in st.session_state.pivot_location))
     show_away = st.checkbox("Away", value=("Away" in st.session_state.pivot_location))
     st.session_state.pivot_location = []
@@ -175,7 +186,7 @@ with st.sidebar:
         st.session_state.pivot_location.append("Away")
     
     # Increment the date forward by 1 week when the button is clicked
-    st.button('Next Week', on_click=increment_week)
+    #st.button('Next Week', on_click=increment_week)
     #games=st.button('Reset',on_click=reset_data,type='primary')
     
 games=datafilter(games)
@@ -217,7 +228,8 @@ home_away_pivot = pivot_source.pivot_table(
 ).sort_index()
 
 pivot_display = home_away_pivot.reset_index()
-pivot_display['Date'] = pivot_display['Date'].dt.strftime('%Y-%m-%d')
+pivot_display.insert(1, 'Weekday', pivot_display['Date'].dt.strftime('%A'))
+pivot_display['Date'] = pivot_display['Date'].dt.strftime('%d-%b-%Y')
 team_order = [t for t in team if t in pivot_display.columns] if team else []
 state_team_order = []
 if us_state:
@@ -225,8 +237,8 @@ if us_state:
     state_team_order = [t for t in state_team_order if t in pivot_display.columns]
 ordered_teams = team_order + [t for t in state_team_order if t not in team_order]
 if ordered_teams:
-    remaining_teams = [c for c in pivot_display.columns if c not in ordered_teams + ['Date']]
-    pivot_display = pivot_display[['Date'] + ordered_teams + remaining_teams]
+    remaining_teams = [c for c in pivot_display.columns if c not in ordered_teams + ['Date', 'Weekday']]
+    pivot_display = pivot_display[['Date', 'Weekday'] + ordered_teams + remaining_teams]
 if not pivot_display.empty:
     pivot_display = pivot_display.fillna("")
 def _home_away_style(value):
