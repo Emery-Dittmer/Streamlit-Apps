@@ -1,9 +1,7 @@
-Streamlit
+streamlit>=1.50
 Pillow
-pytesseract
-datetime
-requests
-gspread
-oauth2client
-OpenAI
-easyocr
+gspread>=6.0
+openai>=1.40
+pypdf
+openpyxl
+tzdata
